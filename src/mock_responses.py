@@ -21,6 +21,7 @@ TOPIC_KEYWORDS = {
         "生成",
         "AI工具",
         "草稿",
+        "起草",
     ],
     "sns_guideline": [
         "sns",
@@ -445,6 +446,7 @@ DEFAULT_EVIDENCE_PROFILES: Dict[str, MockScenario] = {
 
 def detect_topic(question: str) -> str | None:
     lowered = question.lower()
+    compacted = re.sub(r"\s+", "", lowered)
     scores = {}
     for topic, keywords in TOPIC_KEYWORDS.items():
         score = 0
@@ -456,6 +458,8 @@ def detect_topic(question: str) -> str | None:
                     lowered,
                 )
                 score += int(matched is not None)
+            elif not normalized.isascii():
+                score += int(re.sub(r"\s+", "", normalized) in compacted)
             else:
                 score += int(normalized in lowered)
         if score:

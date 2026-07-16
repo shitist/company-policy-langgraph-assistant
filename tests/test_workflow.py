@@ -2,6 +2,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
+from src.mock_responses import detect_topic
 from src.schemas import RAGRequest
 from src.workflow import build_policy_graph, delete_policy_thread, run_policy_graph
 
@@ -31,6 +34,41 @@ def test_graph_exposes_the_bounded_hybrid_nodes() -> None:
         "regenerate_answer",
         "refuse",
     }.issubset(nodes)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Can I use an AI tool to draft external social media copy?",
+        "可以使用 AI 工具起草对外发布的 SNS 文案吗？",
+        "AI ツールで外部向け SNS 投稿文の下書きを作れますか？",
+    ],
+)
+def test_ai_social_copy_sample_has_the_same_topic_in_all_ui_languages(question: str) -> None:
+    assert detect_topic(question) == "ai_tool_policy"
+
+
+@pytest.mark.parametrize("categories", [[], ["ai_tool_policy"]])
+def test_chinese_ai_social_copy_sample_is_answered(
+    categories: list[str], index_path: Path
+) -> None:
+    graph = build_policy_graph()
+    result = run_policy_graph(
+        RAGRequest(
+            thread_id=f"chinese-ai-social-copy-{len(categories)}",
+            question="可以使用 AI 工具起草对外发布的 SNS 文案吗？",
+            categories=categories,
+            provider_choice="mock",
+            persist_path=index_path,
+        ),
+        graph=graph,
+    )
+
+    assert result["is_refusal"] is False
+    assert result["run_metadata"]["evidence_status"] == "sufficient"
+    assert {citation["metadata"]["category"] for citation in result["citations"]} == {
+        "ai_tool_policy"
+    }
 
 
 def test_same_thread_resolves_a_follow_up(index_path: Path) -> None:
