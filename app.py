@@ -23,6 +23,7 @@ from src.ui_i18n import (
     PROVIDER_LABELS,
     ROLE_LABELS,
     SAMPLE_QUESTIONS,
+    UI_FONT_STACKS,
     UI_LANGUAGE_NAMES,
     text as ui_text,
 )
@@ -128,21 +129,6 @@ def render_response(response: RAGResponse, ui_language: str) -> None:
 
 st.set_page_config(page_title="Company Policy RAG Assistant", layout="wide")
 
-st.markdown(
-    """
-    <style>
-    html, body, .stApp, [data-testid="stSidebar"],
-    h1, h2, h3, h4, h5, h6, p, label, button,
-    input, textarea, select, option, [role="combobox"], [role="option"] {
-        font-family: "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei",
-                     "Noto Sans SC", "Noto Sans JP", "Yu Gothic UI", Meiryo,
-                     Arial, sans-serif !important;
-    }
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
-
 if "thread_id" not in st.session_state:
     st.session_state.thread_id = uuid.uuid4().hex
 if "turns" not in st.session_state:
@@ -153,6 +139,19 @@ ui_language = st.sidebar.selectbox(
     options=list(UI_LANGUAGE_NAMES.keys()),
     format_func=lambda value: UI_LANGUAGE_NAMES[value],
     key="ui_language",
+)
+
+st.markdown(
+    f"""
+    <style>
+    html, body, .stApp, [data-testid="stSidebar"],
+    h1, h2, h3, h4, h5, h6, p, label, button,
+    input, textarea, select, option, [role="combobox"], [role="option"] {{
+        font-family: {UI_FONT_STACKS[ui_language]} !important;
+    }}
+    </style>
+    """,
+    unsafe_allow_html=True,
 )
 
 persist_path = Path(os.getenv("CHROMA_DB_PATH", "chroma_db"))
@@ -238,7 +237,12 @@ with st.sidebar:
                 )
                 st.error(str(exc))
 
-    if st.button(ui_text(ui_language, "rebuild_index"), width="stretch", disabled=not embedding_ready):
+    if st.button(
+        ui_text(ui_language, "rebuild_index"),
+        help=ui_text(ui_language, "rebuild_index_help"),
+        width="stretch",
+        disabled=not embedding_ready,
+    ):
         try:
             with st.spinner(ui_text(ui_language, "rebuilding_index")):
                 count = rebuild_index(persist_path=persist_path)

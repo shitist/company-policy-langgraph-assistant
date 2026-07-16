@@ -6,6 +6,7 @@ from src.ui_i18n import (
     PROVIDER_LABELS,
     ROLE_LABELS,
     SAMPLE_QUESTIONS,
+    UI_FONT_STACKS,
     UI_LANGUAGE_NAMES,
     UI_TEXT,
 )
@@ -33,3 +34,9 @@ def test_each_ui_language_has_its_own_sample_questions() -> None:
 
 def test_ready_status_is_consistently_english() -> None:
     assert {UI_TEXT[language]["ready"] for language in UI_LANGUAGE_NAMES} == {"Ready"}
+
+
+def test_chinese_and_japanese_use_language_specific_font_priority() -> None:
+    assert UI_FONT_STACKS["zh"].index("Microsoft YaHei") < UI_FONT_STACKS["zh"].index("Noto Sans SC")
+    assert "Microsoft YaHei" not in UI_FONT_STACKS["ja"]
+    assert UI_FONT_STACKS["ja"].index("Yu Gothic UI") < UI_FONT_STACKS["ja"].index("Meiryo")

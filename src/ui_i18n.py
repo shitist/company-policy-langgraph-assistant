@@ -9,6 +9,18 @@ UI_LANGUAGE_NAMES = {
     "ja": "日本語",
 }
 
+UI_FONT_STACKS = {
+    "en": '"Segoe UI", Arial, sans-serif',
+    "zh": (
+        '"Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", '
+        '"Noto Sans SC", "PingFang SC", Arial, sans-serif'
+    ),
+    "ja": (
+        '"Segoe UI", "Yu Gothic UI", "Yu Gothic", "Meiryo UI", Meiryo, '
+        '"Noto Sans JP", Arial, sans-serif'
+    ),
+}
+
 UI_TEXT: Dict[str, Dict[str, str]] = {
     "en": {
         "conversation": "Conversation",
@@ -46,7 +58,8 @@ UI_TEXT: Dict[str, Dict[str, str]] = {
         "building_index": "Building the local Chroma index...",
         "local_rag_ready": "Local RAG is ready ({count} indexed chunks).",
         "initialization_failed": "Local RAG initialization failed.",
-        "rebuild_index": "Rebuild search index after policy changes",
+        "rebuild_index": "Rebuild search index",
+        "rebuild_index_help": "Use after adding, editing, or deleting policy documents.",
         "rebuilding_index": "Rebuilding the LangChain Chroma index...",
         "rebuilt_index": "Rebuilt the V2 index with {count} chunks.",
         "index_rebuild_failed": "Index rebuild failed: {error}",
@@ -111,7 +124,8 @@ UI_TEXT: Dict[str, Dict[str, str]] = {
         "building_index": "正在构建本地 Chroma 索引……",
         "local_rag_ready": "本地 RAG 已就绪（已索引 {count} 个文本块）。",
         "initialization_failed": "本地 RAG 初始化失败。",
-        "rebuild_index": "政策修改后重建检索索引",
+        "rebuild_index": "重建检索索引",
+        "rebuild_index_help": "新增、修改或删除政策文档后使用。",
         "rebuilding_index": "正在重建 LangChain Chroma 索引……",
         "rebuilt_index": "V2 索引重建完成，共 {count} 个文本块。",
         "index_rebuild_failed": "索引重建失败：{error}",
@@ -173,7 +187,8 @@ UI_TEXT: Dict[str, Dict[str, str]] = {
         "building_index": "ローカル Chroma インデックスを構築しています…",
         "local_rag_ready": "ローカル RAG の準備が完了しました（{count} チャンク）。",
         "initialization_failed": "ローカル RAG の初期化に失敗しました。",
-        "rebuild_index": "ポリシー変更後に検索インデックスを再構築",
+        "rebuild_index": "検索インデックス再構築",
+        "rebuild_index_help": "ポリシー文書を追加・変更・削除した後に使用します。",
         "rebuilding_index": "LangChain Chroma インデックスを再構築しています…",
         "rebuilt_index": "V2 インデックスを再構築しました（{count} チャンク）。",
         "index_rebuild_failed": "インデックス再構築に失敗しました：{error}",
