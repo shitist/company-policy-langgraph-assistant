@@ -13,7 +13,7 @@ def test_streamlit_chat_shell_renders() -> None:
     app = AppTest.from_file(str(APP_PATH)).run(timeout=30)
 
     assert not app.exception
-    assert app.sidebar.selectbox[0].label == "Interface language / 界面语言 / 表示言語"
+    assert app.sidebar.selectbox[0].label == "Interface language"
     assert app.title[0].value == "Company Policy RAG Assistant"
     assert app.chat_input[0].placeholder == "Ask a question or follow up on the current conversation"
     assert any(button.label == "New conversation" for button in app.sidebar.button)

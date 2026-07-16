@@ -29,3 +29,7 @@ def test_each_ui_language_has_its_own_sample_questions() -> None:
     for language in UI_LANGUAGE_NAMES:
         assert len(SAMPLE_QUESTIONS[language]) >= 5
         assert all(question.strip() for question in SAMPLE_QUESTIONS[language])
+
+
+def test_ready_status_is_consistently_english() -> None:
+    assert {UI_TEXT[language]["ready"] for language in UI_LANGUAGE_NAMES} == {"Ready"}

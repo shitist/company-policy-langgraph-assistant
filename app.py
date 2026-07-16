@@ -128,13 +128,28 @@ def render_response(response: RAGResponse, ui_language: str) -> None:
 
 st.set_page_config(page_title="Company Policy RAG Assistant", layout="wide")
 
+st.markdown(
+    """
+    <style>
+    html, body, .stApp, [data-testid="stSidebar"],
+    h1, h2, h3, h4, h5, h6, p, label, button,
+    input, textarea, select, option, [role="combobox"], [role="option"] {
+        font-family: "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei",
+                     "Noto Sans SC", "Noto Sans JP", "Yu Gothic UI", Meiryo,
+                     Arial, sans-serif !important;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
 if "thread_id" not in st.session_state:
     st.session_state.thread_id = uuid.uuid4().hex
 if "turns" not in st.session_state:
     st.session_state.turns = []
 
 ui_language = st.sidebar.selectbox(
-    "Interface language / 界面语言 / 表示言語",
+    "Interface language",
     options=list(UI_LANGUAGE_NAMES.keys()),
     format_func=lambda value: UI_LANGUAGE_NAMES[value],
     key="ui_language",
