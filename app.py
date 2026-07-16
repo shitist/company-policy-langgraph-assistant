@@ -17,58 +17,24 @@ from src.build_index import (
 )
 from src.generate import gemini_configured
 from src.schemas import RAGRequest, RAGResponse
+from src.ui_i18n import (
+    ANSWER_LANGUAGE_LABELS,
+    CATEGORY_LABELS,
+    PROVIDER_LABELS,
+    ROLE_LABELS,
+    SAMPLE_QUESTIONS,
+    UI_LANGUAGE_NAMES,
+    text as ui_text,
+)
 from src.workflow import delete_policy_thread, run_policy_graph
 
 
-CATEGORY_LABELS = {
-    "ai_tool_policy": "AI Tool Usage Policy",
-    "sns_guideline": "SNS Operations Guideline",
-    "information_security": "Information Security Policy",
-    "copyright_material": "Copyright Material Policy",
-    "talent_privacy": "Talent Privacy Protection Policy",
-    "fan_content": "Fan Content Usage Policy",
-    "expense_policy": "Expense Policy",
-    "incident_response": "Public Incident Response Manual",
-}
-
-ROLE_LABELS = {
-    "all": "All roles / departments",
-    "all_staff": "All staff",
-    "sns_operator": "SNS operator",
-    "content_editor": "Content editor",
-    "risk_response": "Risk response",
-    "finance_reviewer": "Finance reviewer",
-    "security_reviewer": "Security reviewer",
-    "talent_support": "Talent support",
-}
-
-ANSWER_LANGUAGE_LABELS = {
-    "auto": "Auto-detect from question",
-    "en": "English",
-    "zh": "简体中文",
-    "ja": "日本語",
-}
-
-SAMPLE_QUESTIONS = [
-    "Can I use an AI tool to draft external social media copy?",
-    "AIツールでSNS投稿文の下書きを作れますか？",
-    "炎上時の初動対応は何ですか？",
-    "可以复用粉丝投稿的插画做活动素材吗？",
-    "What should an SNS operator check before posting sensitive content?",
-    "Can we reuse fan-submitted artwork in a campaign?",
-    "What should staff do if a rumor includes private talent information?",
-    "What information is required for a reimbursement request?",
-    "What is the first response step during a public incident?",
-    "Can the company approve my personal vacation request?",
-]
-
-
-def provider_status(provider_choice: str) -> str:
+def provider_status(provider_choice: str, ui_language: str) -> str:
     if provider_choice == "Mock":
-        return "Mock mode"
+        return ui_text(ui_language, "mock_mode")
     if gemini_configured() and provider_choice in {"Auto", "Gemini"}:
-        return "Gemini configured"
-    return "Mock mode"
+        return ui_text(ui_language, "gemini_configured")
+    return ui_text(ui_language, "mock_mode")
 
 
 def metadata_summary(metadata: Dict[str, object]) -> Dict[str, object]:
@@ -86,7 +52,7 @@ def metadata_summary(metadata: Dict[str, object]) -> Dict[str, object]:
     return {key: metadata.get(key) for key in keys}
 
 
-def citation_rows(citations: List[Dict[str, object]]) -> List[Dict[str, object]]:
+def citation_rows(citations: List[Dict[str, object]], ui_language: str) -> List[Dict[str, object]]:
     rows = []
     for chunk in citations:
         metadata = chunk.get("metadata", {})
@@ -94,10 +60,10 @@ def citation_rows(citations: List[Dict[str, object]]) -> List[Dict[str, object]]
             continue
         rows.append(
             {
-                "source": metadata.get("doc_title"),
-                "section": metadata.get("section_title"),
-                "chunk_id": metadata.get("chunk_id", chunk.get("id")),
-                "distance": round(float(chunk.get("distance", 0.0)), 4),
+                ui_text(ui_language, "column_source"): metadata.get("doc_title"),
+                ui_text(ui_language, "column_section"): metadata.get("section_title"),
+                ui_text(ui_language, "column_chunk_id"): metadata.get("chunk_id", chunk.get("id")),
+                ui_text(ui_language, "column_distance"): round(float(chunk.get("distance", 0.0)), 4),
             }
         )
     return rows
@@ -114,44 +80,44 @@ def trace_text(trace: List[Dict[str, object]]) -> str:
     return " → ".join(steps)
 
 
-def render_response(response: RAGResponse) -> None:
+def render_response(response: RAGResponse, ui_language: str) -> None:
     if response.get("is_refusal"):
         st.warning(response.get("answer", ""))
     else:
         st.markdown(response.get("answer", ""))
 
     citations = list(response.get("citations", []))
-    st.markdown("**Citation Sources**")
-    rows = citation_rows(citations)
+    st.markdown(f"**{ui_text(ui_language, 'citation_sources')}**")
+    rows = citation_rows(citations, ui_language)
     if rows and not response.get("is_refusal"):
         st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
     elif response.get("is_refusal"):
-        st.caption("No citation is shown because the available evidence was insufficient.")
+        st.caption(ui_text(ui_language, "no_citation_refusal"))
     else:
-        st.caption("No valid citation was selected for this answer.")
+        st.caption(ui_text(ui_language, "no_valid_citation"))
 
     metadata = dict(response.get("run_metadata", {}))
     expanded = bool(metadata.get("retrieval_attempt") or metadata.get("generation_attempt"))
-    with st.expander("Resolved query and workflow", expanded=expanded):
-        st.markdown("**Resolved query**")
+    with st.expander(ui_text(ui_language, "resolved_workflow"), expanded=expanded):
+        st.markdown(f"**{ui_text(ui_language, 'resolved_query')}**")
         st.code(response.get("standalone_question", ""), language=None)
-        st.markdown("**Workflow trace**")
+        st.markdown(f"**{ui_text(ui_language, 'workflow_trace')}**")
         st.code(trace_text(list(response.get("trace", []))), language=None)
-        st.markdown("**Run metadata**")
+        st.markdown(f"**{ui_text(ui_language, 'run_metadata')}**")
         st.json(metadata)
         if response.get("error"):
-            st.warning(f"Fallback information: {response['error']}")
+            st.warning(ui_text(ui_language, "fallback_information", error=response["error"]))
 
     chunks = list(response.get("retrieved_chunks", []))
-    with st.expander(f"Retrieved source chunks ({len(chunks)})"):
+    with st.expander(ui_text(ui_language, "retrieved_chunks", count=len(chunks))):
         if not chunks:
-            st.caption("No chunks were retrieved. Try removing filters or rebuilding the index.")
+            st.caption(ui_text(ui_language, "no_chunks"))
         for index, chunk in enumerate(chunks, start=1):
             metadata = chunk.get("metadata", {})
             if not isinstance(metadata, dict):
                 metadata = {}
-            title = metadata.get("doc_title", "Unknown document")
-            section = metadata.get("section_title", "Unknown section")
+            title = metadata.get("doc_title", ui_text(ui_language, "unknown_document"))
+            section = metadata.get("section_title", ui_text(ui_language, "unknown_section"))
             chunk_id = metadata.get("chunk_id", chunk.get("id"))
             st.markdown(f"**{index}. {title} / {section} / `{chunk_id}`**")
             st.markdown(str(chunk.get("text", "")))
@@ -167,110 +133,126 @@ if "thread_id" not in st.session_state:
 if "turns" not in st.session_state:
     st.session_state.turns = []
 
+ui_language = st.sidebar.selectbox(
+    "Interface language / 界面语言 / 表示言語",
+    options=list(UI_LANGUAGE_NAMES.keys()),
+    format_func=lambda value: UI_LANGUAGE_NAMES[value],
+    key="ui_language",
+)
+
 persist_path = Path(os.getenv("CHROMA_DB_PATH", "chroma_db"))
 embedding_ready = embedding_model_is_ready()
 index_ready = collection_is_ready(persist_path)
 rag_ready = embedding_ready and index_ready
 
 with st.sidebar:
-    st.header("Conversation")
-    st.caption(f"Thread: `{st.session_state.thread_id[:8]}`")
-    st.caption("Short-term memory is isolated to this thread and resets when the app restarts.")
-    if st.button("New conversation", width="stretch"):
+    st.header(ui_text(ui_language, "conversation"))
+    st.caption(f"{ui_text(ui_language, 'thread')}: `{st.session_state.thread_id[:8]}`")
+    st.caption(ui_text(ui_language, "memory_caption"))
+    if st.button(ui_text(ui_language, "new_conversation"), width="stretch"):
         delete_policy_thread(st.session_state.thread_id)
         st.session_state.thread_id = uuid.uuid4().hex
         st.session_state.turns = []
         st.rerun()
 
-    st.header("Retrieval Settings")
+    st.header(ui_text(ui_language, "retrieval_settings"))
     selected_categories = st.multiselect(
-        "Document category",
-        options=list(CATEGORY_LABELS.keys()),
-        format_func=lambda value: CATEGORY_LABELS.get(value, value),
+        ui_text(ui_language, "document_category"),
+        options=list(CATEGORY_LABELS[ui_language].keys()),
+        format_func=lambda value: CATEGORY_LABELS[ui_language].get(value, value),
     )
     selected_role = st.selectbox(
-        "Department / role",
-        options=list(ROLE_LABELS.keys()),
-        format_func=lambda value: ROLE_LABELS.get(value, value),
+        ui_text(ui_language, "department_role"),
+        options=list(ROLE_LABELS[ui_language].keys()),
+        format_func=lambda value: ROLE_LABELS[ui_language].get(value, value),
     )
-    top_k = st.slider("Top-k retrieval number", min_value=1, max_value=8, value=4)
+    top_k = st.slider(ui_text(ui_language, "top_k"), min_value=1, max_value=8, value=4)
 
-    st.header("Generation")
-    provider_choice = st.selectbox("Generation provider", options=["Auto", "Mock", "Gemini"])
+    st.header(ui_text(ui_language, "generation"))
+    provider_choice = st.selectbox(
+        ui_text(ui_language, "generation_provider"),
+        options=["Auto", "Mock", "Gemini"],
+        format_func=lambda value: PROVIDER_LABELS[ui_language][value],
+    )
     response_language = st.selectbox(
-        "Answer language",
-        options=list(ANSWER_LANGUAGE_LABELS.keys()),
-        format_func=lambda value: ANSWER_LANGUAGE_LABELS[value],
+        ui_text(ui_language, "answer_language"),
+        options=list(ANSWER_LANGUAGE_LABELS[ui_language].keys()),
+        format_func=lambda value: ANSWER_LANGUAGE_LABELS[ui_language][value],
     )
-    status = provider_status(provider_choice)
-    st.metric("Provider status", status)
-    if provider_choice == "Gemini" and status != "Gemini configured":
-        st.warning("No Gemini API key found. The graph will use mock fallback nodes.")
+    status = provider_status(provider_choice, ui_language)
+    st.metric(ui_text(ui_language, "provider_status"), status)
+    if provider_choice == "Gemini" and status != ui_text(ui_language, "gemini_configured"):
+        st.warning(ui_text(ui_language, "gemini_missing"))
 
-    st.header("Local RAG Setup")
-    st.caption(f"Embedding model: `{get_embedding_model_name()}`")
-    st.metric("Embedding cache", "Ready" if embedding_ready else "Not initialized")
-    st.metric("Chroma index", "Ready" if index_ready else "Not initialized")
+    st.header(ui_text(ui_language, "local_rag_setup"))
+    st.caption(f"{ui_text(ui_language, 'embedding_model')}: `{get_embedding_model_name()}`")
+    st.metric(
+        ui_text(ui_language, "embedding_cache"),
+        ui_text(ui_language, "ready" if embedding_ready else "not_initialized"),
+    )
+    st.metric(
+        ui_text(ui_language, "chroma_index"),
+        ui_text(ui_language, "ready" if index_ready else "not_initialized"),
+    )
 
     if not rag_ready:
-        st.warning(
-            "Local retrieval is not ready. Questions are disabled so model downloads and index builds "
-            "cannot start silently during a query."
-        )
-        if st.button("Initialize local RAG", type="primary", width="stretch"):
-            setup = st.status("Initializing local RAG...", expanded=True)
+        st.warning(ui_text(ui_language, "rag_not_ready"))
+        if st.button(ui_text(ui_language, "initialize_local_rag"), type="primary", width="stretch"):
+            setup = st.status(ui_text(ui_language, "initializing_local_rag"), expanded=True)
             try:
                 if not embedding_ready:
-                    setup.write(
-                        "Downloading the embedding model explicitly. "
-                        "This step has a configurable hard timeout."
-                    )
+                    setup.write(ui_text(ui_language, "downloading_embedding"))
                     initialize_embedding_model()
-                    setup.write("Embedding model is available in the local cache.")
+                    setup.write(ui_text(ui_language, "embedding_ready"))
                 else:
-                    setup.write("Using the embedding model already present in the local cache.")
+                    setup.write(ui_text(ui_language, "using_cached_embedding"))
 
-                setup.write("Building the local Chroma index...")
+                setup.write(ui_text(ui_language, "building_index"))
                 count = rebuild_index(persist_path=persist_path)
                 setup.update(
-                    label=f"Local RAG is ready ({count} indexed chunks).",
+                    label=ui_text(ui_language, "local_rag_ready", count=count),
                     state="complete",
                     expanded=True,
                 )
                 st.rerun()
             except Exception as exc:
-                setup.update(label="Local RAG initialization failed.", state="error", expanded=True)
+                setup.update(
+                    label=ui_text(ui_language, "initialization_failed"),
+                    state="error",
+                    expanded=True,
+                )
                 st.error(str(exc))
 
-    if st.button("Rebuild Chroma index", width="stretch", disabled=not embedding_ready):
+    if st.button(ui_text(ui_language, "rebuild_index"), width="stretch", disabled=not embedding_ready):
         try:
-            with st.spinner("Rebuilding LangChain Chroma index..."):
+            with st.spinner(ui_text(ui_language, "rebuilding_index")):
                 count = rebuild_index(persist_path=persist_path)
-            st.success(f"Rebuilt V2 index with {count} chunks.")
+            st.success(ui_text(ui_language, "rebuilt_index", count=count))
             st.rerun()
         except Exception as exc:
-            st.error(f"Index rebuild failed: {exc}")
+            st.error(ui_text(ui_language, "index_rebuild_failed", error=exc))
 
-st.title("Company Policy RAG Assistant")
-st.caption("Hybrid RAG with LangChain components, LangGraph orchestration, citations, and short-term memory")
-st.info(
-    "The bundled policy documents are fictional and contain no real company data. "
-    "Role filters demonstrate retrieval behavior and are not an access-control layer."
-)
+st.title(ui_text(ui_language, "app_title"))
+st.caption(ui_text(ui_language, "app_caption"))
+st.info(ui_text(ui_language, "fictional_notice"))
 if not rag_ready:
-    st.info("Use **Initialize local RAG** in the sidebar before asking a question.")
+    st.info(ui_text(ui_language, "initialize_hint"))
 
 for turn in st.session_state.turns:
     with st.chat_message("user"):
         st.markdown(turn["question"])
     with st.chat_message("assistant"):
-        render_response(turn["response"])
+        render_response(turn["response"], ui_language)
 
-st.subheader("Ask a policy question")
-sample_question = st.selectbox("Try a sample question", SAMPLE_QUESTIONS)
-sample_submitted = st.button("Ask sample", type="secondary", disabled=not rag_ready)
+st.subheader(ui_text(ui_language, "ask_policy"))
+sample_question = st.selectbox(ui_text(ui_language, "sample_question"), SAMPLE_QUESTIONS[ui_language])
+sample_submitted = st.button(
+    ui_text(ui_language, "ask_sample"),
+    type="secondary",
+    disabled=not rag_ready,
+)
 typed_question = st.chat_input(
-    "Ask a question or follow up on the current conversation",
+    ui_text(ui_language, "chat_placeholder"),
     disabled=not rag_ready,
 )
 question = typed_question or (sample_question if sample_submitted else None)
@@ -280,7 +262,7 @@ if question:
         st.markdown(question)
 
     with st.chat_message("assistant"):
-        with st.spinner("Running the Hybrid RAG graph..."):
+        with st.spinner(ui_text(ui_language, "running_graph")):
             try:
                 response = run_policy_graph(
                     RAGRequest(
@@ -294,7 +276,7 @@ if question:
                         persist_path=persist_path,
                     )
                 )
-                render_response(response)
+                render_response(response, ui_language)
                 st.session_state.turns.append({"question": question, "response": response})
             except Exception as exc:
-                st.error(f"The workflow could not complete ({type(exc).__name__}).")
+                st.error(ui_text(ui_language, "workflow_failed", error_type=type(exc).__name__))
