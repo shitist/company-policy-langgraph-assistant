@@ -4,6 +4,8 @@ Policy search、citation-based answering、short-term follow-up、source inspect
 
 言語: [English](README.md) | [简体中文](README.zh-CN.md) | [日本語](README.ja.md)
 
+本プロジェクトは、先行版の [Company Policy RAG Assistant](https://github.com/shitist/company-policy-rag-assistant) をベースに、RAG の基盤を維持しながら LangChain / LangGraph orchestration と会話内 follow-up を追加しています。
+
 ## 概要
 
 Company Policy RAG Assistant は、LangChain components と LangGraph orchestration を使った軽量な Hybrid Retrieval-Augmented Generation 実装です。ポリシー検索、引用付き回答、source traceability、metadata filtering、同一 conversation thread 内の follow-up を扱います。AI tool usage、SNS operations、information security、copyright material handling、privacy protection、expense rules、incident response など、内部ガバナンスで扱われやすい文書タイプを想定しています。

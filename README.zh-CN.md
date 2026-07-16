@@ -4,6 +4,8 @@
 
 语言版本：[English](README.md) | [简体中文](README.zh-CN.md) | [日本語](README.ja.md)
 
+本项目基于此前的 [Company Policy RAG Assistant](https://github.com/shitist/company-policy-rag-assistant)，在保留原有 RAG 基础的同时加入 LangChain / LangGraph 编排和多轮追问能力。
+
 ## 项目概述
 
 Company Policy RAG Assistant 是一个基于 LangChain 组件与 LangGraph 编排的轻量级 Hybrid Retrieval-Augmented Generation 实现，覆盖制度检索、引用式回答、来源追溯、metadata 筛选，以及同一对话线程内的上下文追问。项目围绕企业内部治理常见文档类型展开，包括 AI 工具使用、SNS 运营、信息安全、版权素材处理、隐私保护、费用规则和事故应对。
