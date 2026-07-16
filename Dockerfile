@@ -21,4 +21,3 @@ RUN python -m src.build_index
 EXPOSE 7860
 
 CMD ["streamlit", "run", "app.py", "--server.address=0.0.0.0", "--server.port=7860", "--server.headless=true", "--browser.gatherUsageStats=false"]
-

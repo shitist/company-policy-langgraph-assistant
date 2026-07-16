@@ -1,14 +1,21 @@
-flowchart LR
-    A["Markdown Policy Documents"] --> B["load_docs.py"]
-    B --> C["chunk_docs.py"]
-    C --> D["Local Embeddings"]
-    D --> E["Chroma Collection"]
-    F["Streamlit UI"] --> G["retrieve.py"]
-    G --> E
-    G --> H["Retrieved Chunks + Metadata"]
-    H --> I["generate.py"]
-    I --> J["Mock LLM Mode"]
-    I --> K["Optional Gemini Provider"]
-    J --> L["Answer + Citations"]
-    K --> L
-    L --> F
+flowchart TD
+    A["Markdown Policy Documents"] --> B["Heading-aware Chunking"]
+    B --> C["LangChain Documents + Local Embeddings"]
+    C --> D["LangChain Chroma V2"]
+    E["Streamlit Chat UI"] --> F["LangGraph StateGraph"]
+    G["InMemorySaver + thread_id"] -. "Short-term memory" .-> F
+    F --> H["Contextualize Question"]
+    H --> I["Retrieve from Chroma"]
+    D --> I
+    I --> J{"Evidence sufficient?"}
+    J -- "No, first attempt" --> K["Rewrite Query Once"]
+    K --> I
+    J -- "No, after retry" --> L["Localized Refusal"]
+    J -- "Yes" --> M["Mock or Gemini Generation"]
+    M --> N{"Citation / grounding valid?"}
+    N -- "No, first attempt" --> O["Regenerate Once"]
+    O --> N
+    N -- "No, after retry" --> L
+    N -- "Yes" --> P["Answer + Citations + Trace"]
+    L --> E
+    P --> E

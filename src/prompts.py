@@ -3,6 +3,8 @@ from __future__ import annotations
 import re
 from typing import Dict, List
 
+from langchain_core.prompts import ChatPromptTemplate
+
 
 REFUSAL_TEXTS = {
     "en": "The current knowledge base does not contain enough evidence to answer this question.",
@@ -18,6 +20,60 @@ LANGUAGE_NAMES = {
 
 HIRAGANA_KATAKANA_RE = re.compile(r"[\u3040-\u30ff]")
 CJK_RE = re.compile(r"[\u4e00-\u9fff]")
+
+
+CONTEXTUALIZE_PROMPT = ChatPromptTemplate.from_messages(
+    [
+        (
+            "system",
+            "Rewrite the latest policy question as a standalone retrieval query. "
+            "Use conversation history only to resolve references. Do not answer, add policy facts, "
+            "or change the user's intent. Return only the structured standalone question.",
+        ),
+        ("human", "Conversation history:\n{history}\n\nLatest question:\n{question}"),
+    ]
+)
+
+EVIDENCE_GRADE_PROMPT = ChatPromptTemplate.from_messages(
+    [
+        (
+            "system",
+            "Judge whether the retrieved policy excerpts contain enough direct evidence to answer "
+            "the question without outside knowledge. Be conservative and return structured output.",
+        ),
+        ("human", "Question:\n{question}\n\nRetrieved policy excerpts:\n{context}"),
+    ]
+)
+
+QUERY_REWRITE_PROMPT = ChatPromptTemplate.from_messages(
+    [
+        (
+            "system",
+            "Rewrite the query once to improve policy retrieval. Preserve the original intent and "
+            "filters. Do not answer the question and do not invent facts. Return structured output.",
+        ),
+        (
+            "human",
+            "Original question:\n{original_question}\n\nCurrent retrieval query:\n{question}\n\n"
+            "Previously retrieved document headings:\n{headings}",
+        ),
+    ]
+)
+
+GROUNDING_GRADE_PROMPT = ChatPromptTemplate.from_messages(
+    [
+        (
+            "system",
+            "Judge whether every substantive claim in the answer is directly supported by the "
+            "provided policy excerpts and whether the cited chunk IDs exist in that evidence. "
+            "Return structured output only.",
+        ),
+        (
+            "human",
+            "Question:\n{question}\n\nAnswer:\n{answer}\n\nPolicy evidence:\n{context}",
+        ),
+    ]
+)
 
 
 def detect_response_language(question: str) -> str:
@@ -75,10 +131,17 @@ def build_grounded_prompt(
     question: str,
     chunks: List[Dict[str, object]],
     response_language: str | None = "auto",
+    strict_grounding: bool = False,
 ) -> str:
     language = normalize_response_language(response_language, question)
     refusal_text = get_refusal_text(language)
     language_name = LANGUAGE_NAMES[language]
+    strict_instruction = ""
+    if strict_grounding:
+        strict_instruction = (
+            "- This is a regeneration after validation failed. Remove every unsupported claim and "
+            "cite the supporting chunk ID immediately after each claim.\n"
+        )
 
     return f"""You are a policy RAG assistant.
 
@@ -90,6 +153,7 @@ Important constraints:
 - If the context is insufficient, answer exactly: {refusal_text}
 - Include source chunk IDs in square brackets for every substantive claim.
 - Keep the answer concise and practical.
+{strict_instruction}
 
 User question:
 {question}
@@ -97,4 +161,3 @@ User question:
 Policy context:
 {format_context(chunks)}
 """
-

@@ -6,7 +6,7 @@ Policy search、citation-based answering、source inspection のための RAG as
 
 ## 概要
 
-Company Policy RAG Assistant は、ポリシー検索、引用付き回答、source traceability、metadata filtering を扱う軽量な Retrieval-Augmented Generation 実装です。AI tool usage、SNS operations、information security、copyright material handling、privacy protection、expense rules、incident response など、内部ガバナンスで扱われやすい文書タイプを想定しています。
+Company Policy RAG Assistant は、LangChain components と LangGraph orchestration を使った軽量な Hybrid Retrieval-Augmented Generation 実装です。ポリシー検索、引用付き回答、source traceability、metadata filtering、同一 conversation thread 内の follow-up を扱います。AI tool usage、SNS operations、information security、copyright material handling、privacy protection、expense rules、incident response など、内部ガバナンスで扱われやすい文書タイプを想定しています。
 
 リポジトリ内のサンプル文書は架空の内容であり、実在企業のデータは含まれていません。公開環境でも RAG のプロダクトフローとエンジニアリング構造を確認しやすい構成にしています。
 
@@ -15,6 +15,9 @@ Company Policy RAG Assistant は、ポリシー検索、引用付き回答、sou
 - 文書 metadata を持つ Markdown policy corpus。
 - 文書ロード、chunk 分割、embedding、Chroma indexing。
 - category と role / department による metadata filter。
+- Evidence grading、1 回の query rewrite、citation validation を含む bounded LangGraph workflow。
+- `thread_id` ごとの short-term memory と contextual follow-up。
+- hidden reasoning を表示しない structured workflow trace。
 - citation を含む grounded answer。
 - 検索された source chunk と metadata の表示。
 - API key なしで安定した walkthrough ができる mock mode。
@@ -50,20 +53,27 @@ Refusal messages:
 ## アーキテクチャ
 
 ```mermaid
-flowchart LR
-    A["Markdown Policy Documents"] --> B["load_docs.py"]
-    B --> C["chunk_docs.py"]
-    C --> D["Local Embeddings"]
-    D --> E["Chroma Collection"]
-    F["Streamlit UI"] --> G["retrieve.py"]
-    G --> E
-    G --> H["Retrieved Chunks + Metadata"]
-    H --> I["generate.py"]
-    I --> J["Mock LLM Mode"]
-    I --> K["Optional Gemini Provider"]
-    J --> L["Answer + Citations"]
-    K --> L
-    L --> F
+flowchart TD
+    A["Markdown Policy Documents"] --> B["Heading-aware Chunking"]
+    B --> C["LangChain Documents + Local Embeddings"]
+    C --> D["LangChain Chroma V2"]
+    E["Streamlit Chat UI"] --> F["LangGraph StateGraph"]
+    G["InMemorySaver + thread_id"] -. "Short-term memory" .-> F
+    F --> H["Contextualize Question"]
+    H --> I["Retrieve from Chroma"]
+    D --> I
+    I --> J{"Evidence sufficient?"}
+    J -- "First failure" --> K["Rewrite Query Once"]
+    K --> I
+    J -- "Still insufficient" --> L["Localized Refusal"]
+    J -- "Sufficient" --> M["Mock or Gemini Generation"]
+    M --> N{"Citation / grounding valid?"}
+    N -- "First failure" --> O["Regenerate Once"]
+    O --> N
+    N -- "Still invalid" --> L
+    N -- "Valid" --> P["Answer + Citations + Trace"]
+    L --> E
+    P --> E
 ```
 
 ## Quickstart
@@ -72,11 +82,12 @@ flowchart LR
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-python -m src.build_index
 streamlit run app.py
 ```
 
-Gemini API key がない環境でも動作します。key が未設定の場合、アプリは自動的に mock mode で動作します。
+初回起動時は sidebar の **Initialize local RAG** をクリックします。この明示操作でのみ embedding model をダウンロードし、hard timeout を適用した後に Chroma index を構築します。両方の準備が完了するまで質問入力は無効なので、最初の質問が Hugging Face download を暗黙に開始することはありません。
+
+Gemini API key がない環境でも動作します。key が未設定の場合も同じ LangGraph を使い、grading、rewrite、generation は deterministic mock node で実行します。Mock generation は現在の follow-up 条件と検索された policy evidence を組み合わせて、対応済み scenario の回答を生成します。Open-ended reasoning は内蔵 policy topic の範囲に限定されます。
 
 ## Docker
 
@@ -99,6 +110,7 @@ Copy-Item .env.example .env
 
 ```text
 GEMINI_API_KEY=your_api_key_here
+# または: GOOGLE_API_KEY=your_api_key_here
 GEMINI_MODEL=gemini-2.5-flash
 ```
 
@@ -157,6 +169,7 @@ Gemini は任意の provider です。有効化した場合も、サンプル文
 
 - `policy_questions.jsonl`
 - `expected_sources.jsonl`
+- `conversation_questions.jsonl`
 
 これらのファイルは検証方針を示します。
 
@@ -164,6 +177,10 @@ Gemini は任意の provider です。有効化した場合も、サンプル文
 - 回答に citation が含まれるか。
 - out-of-scope の質問で refusal が返るか。
 - metadata filter が retrieval result を変えるか。
+- 同一 thread の follow-up が正しい policy topic を保持するか。
+- 新しい thread が以前の context を継承しないか。
+
+`requirements-dev.txt` をインストールした後、`python -m pytest -q` で自動テストを実行できます。
 
 今後、質問数、retrieval metrics、answer-quality review を追加できます。
 
@@ -175,7 +192,7 @@ Gemini は任意の provider です。有効化した場合も、サンプル文
 - 実在企業の文書、スクリーンショット、名称、運用詳細。
 - login、authorization、audit logging、enforcement layer。
 - automatic crawling。
-- 複雑な agent workflow。
+- Open-ended agent loop と外部 write action tool。
 - multi-tenant SaaS packaging。
 - mandatory cloud deployment。
 - mandatory LLM API access。
@@ -189,6 +206,7 @@ README.zh-CN.md
 README.ja.md
 app.py
 requirements.txt
+requirements-dev.txt
 .env.example
 .gitignore
 
@@ -211,10 +229,19 @@ retrieve.py
 generate.py
 prompts.py
 mock_responses.py
+schemas.py
+workflow.py
 
 eval/
 policy_questions.jsonl
 expected_sources.jsonl
+conversation_questions.jsonl
+
+tests/
+test_app.py
+test_conversations.py
+test_retrieval.py
+test_workflow.py
 
 docs/
 architecture.mmd
@@ -224,7 +251,8 @@ screenshots/
 ## Notes
 
 - 内蔵 policy corpus は意図的にコンパクトにしています。
-- Mock mode は安定した walkthrough のために固定回答を使用します。
+- Mock mode は deterministic な scenario condition + retrieved evidence rule を使い、再現可能な multi-turn walkthrough を提供します。
+- Short-term memory は `thread_id` ごとに分離され、app process の再起動時に消去されます。
 - Role filter は retrieval metadata filtering です。Production authorization は別途実装します。
 - Gemini integration は任意の provider path です。
 

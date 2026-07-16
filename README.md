@@ -8,7 +8,7 @@ Languages: [English](README.md) | [简体中文](README.zh-CN.md) | [日本語](
 
 ## Overview
 
-Company Policy RAG Assistant is a lightweight Retrieval-Augmented Generation implementation for policy search, citation-grounded answering, source inspection, and metadata-based retrieval. It is built around internal-governance style documents such as AI tool usage, SNS operations, information security, copyright material handling, privacy protection, expense rules, and incident response.
+Company Policy RAG Assistant is a lightweight Hybrid Retrieval-Augmented Generation implementation built with LangChain components and LangGraph orchestration. It supports policy search, citation-grounded answering, source inspection, metadata-based retrieval, and follow-up questions within the same conversation thread. The knowledge base covers internal-governance style documents such as AI tool usage, SNS operations, information security, copyright material handling, privacy protection, expense rules, and incident response.
 
 The repository is designed so the RAG flow can be reviewed safely. The bundled sample documents are fictional and contain no real company data.
 
@@ -17,6 +17,9 @@ The project demonstrates:
 - A Markdown policy corpus with document-level metadata.
 - Document loading, chunking, embedding, and Chroma indexing.
 - Metadata filters for category and role / department.
+- A bounded LangGraph workflow with evidence grading, one query rewrite, and citation validation.
+- Thread-scoped short-term memory for contextual follow-up questions.
+- A structured workflow trace without exposing hidden model reasoning.
 - Retrieval-grounded answers with citations.
 - Source chunk and metadata inspection.
 - Mock mode for repeatable walkthroughs without an API key.
@@ -52,20 +55,27 @@ Refusal messages:
 ## Architecture
 
 ```mermaid
-flowchart LR
-    A["Markdown Policy Documents"] --> B["load_docs.py"]
-    B --> C["chunk_docs.py"]
-    C --> D["Local Embeddings"]
-    D --> E["Chroma Collection"]
-    F["Streamlit UI"] --> G["retrieve.py"]
-    G --> E
-    G --> H["Retrieved Chunks + Metadata"]
-    H --> I["generate.py"]
-    I --> J["Mock LLM Mode"]
-    I --> K["Optional Gemini Provider"]
-    J --> L["Answer + Citations"]
-    K --> L
-    L --> F
+flowchart TD
+    A["Markdown Policy Documents"] --> B["Heading-aware Chunking"]
+    B --> C["LangChain Documents + Local Embeddings"]
+    C --> D["LangChain Chroma V2"]
+    E["Streamlit Chat UI"] --> F["LangGraph StateGraph"]
+    G["InMemorySaver + thread_id"] -. "Short-term memory" .-> F
+    F --> H["Contextualize Question"]
+    H --> I["Retrieve from Chroma"]
+    D --> I
+    I --> J{"Evidence sufficient?"}
+    J -- "No, first attempt" --> K["Rewrite Query Once"]
+    K --> I
+    J -- "No, after retry" --> L["Localized Refusal"]
+    J -- "Yes" --> M["Mock or Gemini Generation"]
+    M --> N{"Citation / grounding valid?"}
+    N -- "No, first attempt" --> O["Regenerate Once"]
+    O --> N
+    N -- "No, after retry" --> L
+    N -- "Yes" --> P["Answer + Citations + Trace"]
+    L --> E
+    P --> E
 ```
 
 ## Quickstart
@@ -74,11 +84,12 @@ flowchart LR
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-python -m src.build_index
 streamlit run app.py
 ```
 
-The app works without a Gemini API key. If no key is configured, it automatically runs in mock mode.
+On the first run, use **Initialize local RAG** in the sidebar. The app downloads the embedding model only from this explicit action, applies a hard timeout, and then builds the Chroma index. Questions remain disabled until both are ready, so a first query cannot silently start a Hugging Face download.
+
+The app works without a Gemini API key. If no key is configured, the same LangGraph workflow runs with deterministic mock implementations for grading, rewriting, and generation. Mock generation uses the current-turn condition plus retrieved policy evidence for supported scenarios; its open-ended reasoning remains intentionally limited to the bundled policy topics.
 
 ## Docker
 
@@ -101,6 +112,7 @@ Set:
 
 ```text
 GEMINI_API_KEY=your_api_key_here
+# Or: GOOGLE_API_KEY=your_api_key_here
 GEMINI_MODEL=gemini-2.5-flash
 ```
 
@@ -159,6 +171,7 @@ The `eval/` folder contains lightweight evaluation examples:
 
 - `policy_questions.jsonl`
 - `expected_sources.jsonl`
+- `conversation_questions.jsonl`
 
 These files show the intended validation approach:
 
@@ -166,6 +179,10 @@ These files show the intended validation approach:
 - Answer includes citations.
 - Out-of-scope questions trigger refusal.
 - Metadata filters change retrieval results.
+- Follow-up questions retain the correct policy topic within one thread.
+- A new thread does not inherit earlier context.
+
+Run the automated suite with `python -m pytest -q` after installing `requirements-dev.txt`.
 
 The evaluation set can be expanded with more questions, retrieval metrics, and answer-quality review.
 
@@ -177,7 +194,7 @@ The repository keeps several production concerns outside the sample implementati
 - Real company documents, screenshots, names, and operational details.
 - Login, authorization, audit logging, and enforcement layers.
 - Automatic crawling.
-- Complex agent workflows.
+- Open-ended agent loops and external action tools.
 - Multi-tenant SaaS packaging.
 - Mandatory cloud deployment.
 - Mandatory LLM API access.
@@ -191,6 +208,7 @@ README.zh-CN.md
 README.ja.md
 app.py
 requirements.txt
+requirements-dev.txt
 .env.example
 .gitignore
 
@@ -213,10 +231,19 @@ retrieve.py
 generate.py
 prompts.py
 mock_responses.py
+schemas.py
+workflow.py
 
 eval/
 policy_questions.jsonl
 expected_sources.jsonl
+conversation_questions.jsonl
+
+tests/
+test_app.py
+test_conversations.py
+test_retrieval.py
+test_workflow.py
 
 docs/
 architecture.mmd
@@ -226,7 +253,8 @@ screenshots/
 ## Notes
 
 - The bundled policy corpus is intentionally compact.
-- Mock mode uses fixed answers for predictable walkthroughs.
+- Mock mode uses deterministic, evidence-conditioned scenario rules for predictable multi-turn walkthroughs.
+- Short-term memory is isolated by `thread_id` and resets when the app process restarts.
 - Role filtering is retrieval metadata filtering; production authorization would be implemented separately.
 - Gemini integration is an optional provider path.
 
