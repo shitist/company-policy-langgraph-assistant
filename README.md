@@ -1,14 +1,14 @@
 # Company Policy RAG Assistant
 
-Policy search with retrieval, citations, and source inspection.
-
-Live demo: [Hugging Face Space](https://huggingface.co/spaces/Boatlee/company-policy-rag-assistant)
+Policy search with retrieval, citations, short-term conversation memory, and source inspection.
 
 Languages: [English](README.md) | [简体中文](README.zh-CN.md) | [日本語](README.ja.md)
 
 ## Overview
 
 Company Policy RAG Assistant is a lightweight Hybrid Retrieval-Augmented Generation implementation built with LangChain components and LangGraph orchestration. It supports policy search, citation-grounded answering, source inspection, metadata-based retrieval, and follow-up questions within the same conversation thread. The knowledge base covers internal-governance style documents such as AI tool usage, SNS operations, information security, copyright material handling, privacy protection, expense rules, and incident response.
+
+In this repository, **Hybrid RAG** means multilingual semantic retrieval combined with metadata filtering and a bounded generation / validation graph. It does not yet implement BM25-vector score fusion or an open-ended autonomous agent loop. LangGraph is used to make the decision path explicit, bounded, and inspectable.
 
 The repository is designed so the RAG flow can be reviewed safely. The bundled sample documents are fictional and contain no real company data.
 
@@ -23,7 +23,7 @@ The project demonstrates:
 - Retrieval-grounded answers with citations.
 - Source chunk and metadata inspection.
 - Mock mode for repeatable walkthroughs without an API key.
-- Answer language selection for English, Simplified Chinese, and Japanese.
+- Full UI switching and independent answer-language selection for English, Simplified Chinese, and Japanese.
 - Optional Gemini generation provider.
 - Refusal behavior when the retrieved context is insufficient.
 
@@ -37,7 +37,9 @@ The project demonstrates:
 
 ## Multilingual Behavior
 
-The app includes an answer-language selector:
+The **Interface language** selector switches the complete Streamlit UI between English, Simplified Chinese, and Japanese.
+
+The separate answer-language selector controls generated answers:
 
 - `Auto-detect from question`
 - `English`
@@ -87,18 +89,13 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-On the first run, use **Initialize local RAG** in the sidebar. The app downloads the embedding model only from this explicit action, applies a hard timeout, and then builds the Chroma index. Questions remain disabled until both are ready, so a first query cannot silently start a Hugging Face download.
+Open `http://localhost:8501`.
+
+The sidebar controls retrieval filters, Top-k, generation provider, and answer language. Rebuild the index only after policy documents or their metadata change.
+
+On the first run, use **Initialize local RAG** in the sidebar to download the embedding model and build the Chroma index. Questions become available after both are ready.
 
 The app works without a Gemini API key. If no key is configured, the same LangGraph workflow runs with deterministic mock implementations for grading, rewriting, and generation. Mock generation uses the current-turn condition plus retrieved policy evidence for supported scenarios; its open-ended reasoning remains intentionally limited to the bundled policy topics.
-
-## Docker
-
-```powershell
-docker build -t company-policy-rag-assistant .
-docker run --rm -p 7860:7860 company-policy-rag-assistant
-```
-
-Open `http://localhost:7860`.
 
 ## Optional Gemini Setup
 
@@ -112,23 +109,18 @@ Set:
 
 ```text
 GEMINI_API_KEY=your_api_key_here
-# Or: GOOGLE_API_KEY=your_api_key_here
-GEMINI_MODEL=gemini-2.5-flash
+GEMINI_MODEL=gemini-3.5-flash
 ```
 
-Gemini is optional. When enabled, only retrieved chunks from the bundled sample documents are sent to the provider.
+Gemini is optional. `gemini-3.5-flash` was verified with the current workflow; model availability can change, so the model name remains configurable. When enabled, only the current question, limited conversation context, and retrieved chunks from the bundled sample documents are sent to the provider.
 
 ## Example Questions
 
 - Can I use an AI tool to draft external social media copy?
-- AIツールでSNS投稿文の下書きを作れますか？
-- 炎上時の初動対応は何ですか？
-- 可以复用粉丝投稿的插画做活动素材吗？
-- What should an SNS operator check before posting sensitive content?
 - Can we reuse fan-submitted artwork in a campaign?
-- What should staff do if a talent privacy issue appears online?
+- What should staff do if a rumor includes private talent information?
+- What information is required for a reimbursement request?
 - What is the first response step during a public incident?
-- Can the company approve my personal vacation request?
 
 ## Policy Document Set
 
@@ -181,6 +173,8 @@ These files show the intended validation approach:
 - Metadata filters change retrieval results.
 - Follow-up questions retain the correct policy topic within one thread.
 - A new thread does not inherit earlier context.
+- The same multilingual sample question resolves to the same policy topic in all three UI languages.
+- Embedding download remains an explicit initialization step instead of starting from the first query.
 
 Run the automated suite with `python -m pytest -q` after installing `requirements-dev.txt`.
 
@@ -193,7 +187,6 @@ The repository keeps several production concerns outside the sample implementati
 - Live connectors to Google Drive, Slack, Confluence, Notion, or internal file servers.
 - Real company documents, screenshots, names, and operational details.
 - Login, authorization, audit logging, and enforcement layers.
-- Automatic crawling.
 - Open-ended agent loops and external action tools.
 - Multi-tenant SaaS packaging.
 - Mandatory cloud deployment.
@@ -202,7 +195,7 @@ The repository keeps several production concerns outside the sample implementati
 ## Repository Structure
 
 ```text
-company-policy-rag-demo/
+company-policy-langgraph-assistant/
 README.md
 README.zh-CN.md
 README.ja.md
@@ -227,11 +220,13 @@ src/
 load_docs.py
 chunk_docs.py
 build_index.py
+download_embedding.py
 retrieve.py
 generate.py
 prompts.py
 mock_responses.py
 schemas.py
+ui_i18n.py
 workflow.py
 
 eval/
@@ -242,21 +237,15 @@ conversation_questions.jsonl
 tests/
 test_app.py
 test_conversations.py
+test_embedding_cache.py
 test_retrieval.py
+test_ui_i18n.py
 test_workflow.py
 
 docs/
 architecture.mmd
 screenshots/
 ```
-
-## Notes
-
-- The bundled policy corpus is intentionally compact.
-- Mock mode uses deterministic, evidence-conditioned scenario rules for predictable multi-turn walkthroughs.
-- Short-term memory is isolated by `thread_id` and resets when the app process restarts.
-- Role filtering is retrieval metadata filtering; production authorization would be implemented separately.
-- Gemini integration is an optional provider path.
 
 ## License
 
