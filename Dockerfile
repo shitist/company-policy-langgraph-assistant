@@ -16,7 +16,8 @@ RUN pip install --no-cache-dir --upgrade pip \
 
 COPY . .
 
-RUN python -m src.build_index
+RUN python -m src.download_embedding sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 \
+    && python -m src.build_index
 
 EXPOSE 7860
 

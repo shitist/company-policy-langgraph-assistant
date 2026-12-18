@@ -6,7 +6,7 @@ Languages: [English](README.md) | [简体中文](README.zh-CN.md) | [日本語](
 
 This project supersedes and consolidates the earlier [Company Policy RAG Assistant](https://github.com/shitist/company-policy-rag-assistant) repository (now archived), retaining its RAG foundation while adding LangChain / LangGraph orchestration and conversational follow-up.
 
-> **Legacy Live Demo:** The [Hugging Face Space demo](https://huggingface.co/spaces/Boatlee/company-policy-rag-assistant) hosts the earlier v1 linear-RAG snapshot kept for reference; it does not include the LangGraph workflow, short-term memory, or full trilingual UI in this repository.
+Live demo: [Hugging Face Space](https://huggingface.co/spaces/Boatlee/company-policy-rag-assistant)
 
 ## Overview
 
