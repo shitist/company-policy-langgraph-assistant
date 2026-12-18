@@ -4,7 +4,9 @@ Policy search、citation-based answering、short-term follow-up、source inspect
 
 言語: [English](README.md) | [简体中文](README.zh-CN.md) | [日本語](README.ja.md)
 
-本プロジェクトは、先行版の [Company Policy RAG Assistant](https://github.com/shitist/company-policy-rag-assistant) をベースに、RAG の基盤を維持しながら LangChain / LangGraph orchestration と会話内 follow-up を追加しています。
+本プロジェクトは先行版の [Company Policy RAG Assistant](https://github.com/shitist/company-policy-rag-assistant) を統合し置き換えるメインリポジトリです（旧リポジトリはアーカイブ済み）。RAG の基盤を維持しながら LangChain / LangGraph orchestration と会話内 follow-up を追加しています。
+
+> **旧版デモについて:** [Hugging Face Space](https://huggingface.co/spaces/Boatlee/company-policy-rag-assistant) は初期の v1 線形 RAG 版スナップショットとして残してあり、本リポジトリの LangGraph ワークフローや短期メモリ・3 言語 UI 切り替えは含まれていません。
 
 ## 概要
 

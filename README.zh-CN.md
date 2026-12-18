@@ -4,7 +4,9 @@
 
 语言版本：[English](README.md) | [简体中文](README.zh-CN.md) | [日本語](README.ja.md)
 
-本项目基于此前的 [Company Policy RAG Assistant](https://github.com/shitist/company-policy-rag-assistant)，在保留原有 RAG 基础的同时加入 LangChain / LangGraph 编排和多轮追问能力。
+本项目已整合替代此前的 [Company Policy RAG Assistant](https://github.com/shitist/company-policy-rag-assistant) 仓库（旧仓已归档），在保留原有 RAG 基础的同时加入 LangChain / LangGraph 编排和多轮追问能力。
+
+> **旧版在线 Demo 说明：** [Hugging Face Space](https://huggingface.co/spaces/Boatlee/company-policy-rag-assistant) 当前保留的是早期 v1 线性 RAG 旧版快照，不包含本仓库中的 LangGraph 工作流、短期记忆与完整三语界面。
 
 ## 项目概述
 
